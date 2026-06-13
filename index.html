@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Swastha — by ArogyaKosh</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+  <!-- SPLASH SCREEN -->
+  <div id="splash" class="splash">
+    <div class="splash-logo">
+      <div class="logo-circle">
+        <svg viewBox="0 0 100 100" width="80" height="80">
+          <defs>
+            <linearGradient id="tealG" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#5BBFB5"/>
+              <stop offset="100%" stop-color="#3D9990"/>
+            </linearGradient>
+            <linearGradient id="warmG" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#E8845A"/>
+              <stop offset="100%" stop-color="#C45E35"/>
+            </linearGradient>
+          </defs>
+          <!-- S shape -->
+          <path d="M38,28 Q38,18 48,18 Q65,18 65,30 Q65,42 48,44 Q30,46 30,60 Q30,74 48,74 Q64,74 64,62"
+                fill="none" stroke="url(#tealG)" stroke-width="7" stroke-linecap="round"/>
+          <!-- Heartbeat line -->
+          <polyline points="24,44 34,44 40,26 47,64 54,34 60,44 78,44"
+                    fill="none" stroke="url(#warmG)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h1 class="splash-name">Swastha</h1>
+      <p class="splash-sub">by ArogyaKosh</p>
+      <p class="splash-tagline">Your lifetime health record</p>
+    </div>
+    <div class="splash-loader">
+      <div class="loader-bar"></div>
+    </div>
+  </div>
+
+  <!-- LOGIN PAGE -->
+  <div id="login-page" class="page hidden">
+    <div class="login-container">
+
+      <!-- Logo top -->
+      <div class="login-logo">
+        <div class="logo-circle small">
+          <svg viewBox="0 0 100 100" width="44" height="44">
+            <defs>
+              <linearGradient id="tealG2" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#5BBFB5"/>
+                <stop offset="100%" stop-color="#3D9990"/>
+              </linearGradient>
+              <linearGradient id="warmG2" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#E8845A"/>
+                <stop offset="100%" stop-color="#C45E35"/>
+              </linearGradient>
+            </defs>
+            <path d="M38,28 Q38,18 48,18 Q65,18 65,30 Q65,42 48,44 Q30,46 30,60 Q30,74 48,74 Q64,74 64,62"
+                  fill="none" stroke="url(#tealG2)" stroke-width="7" stroke-linecap="round"/>
+            <polyline points="24,44 34,44 40,26 47,64 54,34 60,44 78,44"
+                      fill="none" stroke="url(#warmG2)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="login-appname">Swastha</h2>
+          <p class="login-appsub">by ArogyaKosh</p>
+        </div>
+      </div>
+
+      <h3 class="login-welcome">Welcome back</h3>
+      <p class="login-desc">Your health journey continues here</p>
+
+      <!-- Form -->
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="email" placeholder="you@email.com" />
+      </div>
+
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="password" placeholder="••••••••" />
+        <span class="forgot">Forgot password?</span>
+      </div>
+
+      <button class="btn-signin" onclick="handleLogin()">Sign In</button>
+
+      <p class="signup-link">Don't have an account? <a href="#">Sign up</a></p>
+
+    </div>
+  </div>
+
+  <!-- HOME PAGE -->
+  <div id="home-page" class="page hidden">
+
+    <!-- Header -->
+    <div class="home-header">
+      <div class="home-greeting">
+        <p class="good-morning" id="greeting-text">Good morning,</p>
+        <h2 class="user-name" id="home-username">Friend</h2>
+        <p class="health-sub">Your health journey</p>
+      </div>
+      <button class="bell-btn" onclick="showNotification()">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="stat-cards">
+      <div class="stat-card">
+        <span class="stat-value" id="stat-visits">0</span>
+        <span class="stat-label">Total visits</span>
+      </div>
+      <div class="stat-card accent">
+        <span class="stat-value" id="stat-spent">NPR 0</span>
+        <span class="stat-label">Total spent</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="stat-hospitals">0</span>
+        <span class="stat-label">Hospitals</span>
+      </div>
+    </div>
+
+    <!-- Health Insight Card -->
+    <div id="insight-card" class="insight-card hidden" onclick="cycleInsight()">
+      <div class="insight-left">
+        <div class="insight-icon-wrap" id="insight-icon-wrap">💡</div>
+        <div class="insight-text">
+          <p class="insight-label" id="insight-label">HEALTH INSIGHT</p>
+          <p class="insight-msg" id="insight-msg">—</p>
+        </div>
+      </div>
+      <span class="insight-tap">↻</span>
+    </div>
+
+    <!-- Recent Visits -->
+    <div class="recent-section">
+      <div class="recent-header">
+        <span class="recent-title">RECENT VISITS</span>
+        <button class="see-all-btn" onclick="showVisitsPage('past')">See all →</button>
+      </div>
+      <div id="visits-list" class="visits-list">
+        <!-- Populated by JS -->
+      </div>
+      <div id="no-visits" class="no-visits hidden">
+        <p>No visits yet. Tap + to add your first visit.</p>
+      </div>
+    </div>
+
+    <!-- Floating + Button -->
+    <button class="fab" onclick="goToAddVisit()">+</button>
+
+    <!-- Bottom Nav -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" onclick="showPage('home-page')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        <span>Home</span>
+      </button>
+      <button class="nav-btn" onclick="showVisitsPage('past')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+        </svg>
+        <span>Visits</span>
+      </button>
+      <button class="nav-btn" id="nav-stats" onclick="loadStats()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>
+          <line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+        <span>Stats</span>
+      </button>
+      <button class="nav-btn" id="nav-profile" onclick="loadProfile()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Profile</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ALL VISITS PAGE -->
+  <div id="all-visits-page" class="page hidden">
+    <div class="inner-header">
+      <button class="back-btn" onclick="showPage('home-page')">← Back</button>
+      <h2 class="inner-title">All Visits</h2>
+      <button class="forward-btn" onclick="goToAddVisit()">+</button>
+    </div>
+    <div id="all-visits-list" class="visits-list padded">
+      <!-- Populated by JS -->
+    </div>
+    <div id="no-all-visits" class="no-visits hidden">
+      <p>No visits yet. Tap + to add your first visit.</p>
+    </div>
+  </div>
+
+  <!-- ADD VISIT PAGE -->
+  <div id="add-visit-page" class="page hidden">
+    <div class="inner-header">
+      <button class="back-btn" onclick="goHome()">← Back</button>
+      <h2 class="inner-title">New Visit</h2>
+      <div style="width:32px"></div>
+    </div>
+    <div class="form-page-body">
+      <div class="scan-card">
+        <div class="scan-icon">📷</div>
+        <p class="scan-title">Scan bill or prescription</p>
+        <p class="scan-sub">AI reads and fills form for you</p>
+        <div class="scan-btns">
+          <button class="scan-btn primary" onclick="alert('Camera feature coming in next upgrade!')">📷 Take photo</button>
+          <button class="scan-btn" onclick="alert('Upload feature coming in next upgrade!')">🖼 Upload</button>
+        </div>
+      </div>
+      <p class="or-divider">— OR FILL MANUALLY —</p>
+      <div class="form-group">
+        <label>HOSPITAL</label>
+        <input type="text" id="av-hospital" placeholder="e.g. Norvic Hospital" />
+      </div>
+      <div class="form-group">
+        <label>DATE</label>
+        <input type="date" id="av-date" />
+      </div>
+      <div class="form-group">
+        <label>DOCTOR</label>
+        <input type="text" id="av-doctor" placeholder="e.g. Dr. Sharma" />
+      </div>
+      <div class="form-group">
+        <label>REASON / DIAGNOSIS</label>
+        <input type="text" id="av-reason" placeholder="e.g. Chest pain, fever" />
+      </div>
+      <div class="form-group">
+        <label>TOTAL COST (NPR)</label>
+        <input type="number" id="av-cost" placeholder="e.g. 2400" />
+      </div>
+      <div class="form-group">
+        <label>MEDICINES (comma separated)</label>
+        <input type="text" id="av-medicines" placeholder="e.g. Paracetamol, Aspirin" />
+      </div>
+      <div class="form-group">
+        <label>VISIT TYPE</label>
+        <div class="toggle-group">
+          <button class="toggle-btn active" id="type-past" onclick="setVisitType('past')">Past Visit</button>
+          <button class="toggle-btn" id="type-upcoming" onclick="setVisitType('upcoming')">Upcoming / Appointment</button>
+        </div>
+      </div>
+      <div class="form-group hidden" id="av-time-group">
+        <label>TIME</label>
+        <input type="time" id="av-time" />
+      </div>
+      <button class="btn-signin" style="margin-top:8px" onclick="saveVisit()">Save Visit</button>
+    </div>
+  </div>
+
+  <!-- VISITS PAGE -->
+  <div id="visits-page" class="page hidden">
+    <div class="inner-header">
+      <button class="back-btn" onclick="goHome()">← Back</button>
+      <h2 class="inner-title">Visits</h2>
+      <button class="forward-btn" onclick="goToAddVisit()">+</button>
+    </div>
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tab-past" onclick="switchTab('past')">Past Visits</button>
+      <button class="tab-btn" id="tab-appt" onclick="switchTab('appointments')">Appointments</button>
+    </div>
+    <div id="today-reminder" class="today-reminder hidden">
+      <div class="reminder-icon">🔔</div>
+      <div class="reminder-info">
+        <p class="reminder-label">TODAY'S REMINDER</p>
+        <p class="reminder-title" id="reminder-title">—</p>
+        <p class="reminder-sub" id="reminder-sub">—</p>
+        <span class="reminder-badge" id="reminder-badge">Today</span>
+      </div>
+    </div>
+    <div id="tab-past-content">
+      <div id="past-visits-list" class="visits-list padded" style="padding-top:12px"></div>
+      <div id="no-past-visits" class="no-visits hidden"><p>No past visits yet. Tap + to add one.</p></div>
+    </div>
+    <div id="tab-appt-content" class="hidden">
+      <div id="appt-visits-list" class="visits-list padded" style="padding-top:12px"></div>
+      <div id="no-appt-visits" class="no-visits hidden"><p>No appointments yet. Tap + to add one.</p></div>
+    </div>
+  </div>
+
+
+  <!-- VISIT DETAIL PAGE -->
+  <div id="visit-detail-page" class="page hidden">
+    <div class="inner-header">
+      <button class="back-btn" id="detail-back-btn" onclick="detailGoBack()">← Back</button>
+      <h2 class="inner-title">Visit Details</h2>
+      <button class="edit-btn" onclick="editVisit()">✏️</button>
+    </div>
+    <div class="detail-body">
+
+      <!-- Hospital + date + badge -->
+      <div class="detail-hero">
+        <div class="detail-hero-left">
+          <h2 class="detail-hospital" id="detail-hospital">—</h2>
+          <p class="detail-date" id="detail-date">—</p>
+        </div>
+        <span class="detail-type-badge" id="detail-type-badge">Completed</span>
+      </div>
+
+      <!-- Follow-up badge (appointments) -->
+      <div id="detail-followup" class="detail-followup hidden">
+        🗓 <span id="detail-followup-text">—</span>
+      </div>
+
+      <!-- Info rows -->
+      <div class="detail-card">
+        <div class="detail-row" id="detail-doctor-row">
+          <span class="detail-row-icon">👨‍⚕️</span>
+          <div>
+            <p class="detail-row-label">Doctor</p>
+            <p class="detail-row-value" id="detail-doctor">—</p>
+          </div>
+        </div>
+        <div class="detail-divider"></div>
+        <div class="detail-row" id="detail-reason-row">
+          <span class="detail-row-icon">📋</span>
+          <div>
+            <p class="detail-row-label">Reason / Diagnosis</p>
+            <p class="detail-row-value" id="detail-reason">—</p>
+          </div>
+        </div>
+        <div class="detail-divider"></div>
+        <div class="detail-row" id="detail-time-row">
+          <span class="detail-row-icon">🕐</span>
+          <div>
+            <p class="detail-row-label">Time</p>
+            <p class="detail-row-value" id="detail-time">—</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Medicines -->
+      <div class="detail-section" id="detail-meds-section">
+        <p class="detail-section-label">MEDICINES</p>
+        <div class="med-pills" id="detail-meds"></div>
+      </div>
+
+      <!-- Cost breakdown -->
+      <div class="detail-section" id="detail-cost-section">
+        <p class="detail-section-label">COST</p>
+        <div class="detail-card cost-card">
+          <div class="cost-row">
+            <span>Total paid</span>
+            <span class="cost-value" id="detail-cost">NPR 0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Delete button -->
+      <button class="btn-delete" onclick="deleteVisit()">🗑 Delete this visit</button>
+
+    </div>
+  </div>
+
+  <!-- STATS PAGE -->
+  <div id="stats-page" class="page hidden">
+    <div class="inner-header">
+      <button class="back-btn" onclick="goHome()">← Back</button>
+      <h2 class="inner-title">Statistics</h2>
+      <div style="width:32px"></div>
+    </div>
+    <div class="stats-body">
+
+      <p class="stats-section-label">LIFETIME SUMMARY</p>
+      <div class="stats-hero-cards">
+        <div class="stats-hero-card accent-teal">
+          <span class="stats-hero-value" id="s-total-visits">0</span>
+          <span class="stats-hero-label">Total Visits</span>
+        </div>
+        <div class="stats-hero-card accent-warm">
+          <span class="stats-hero-value" id="s-total-spent">NPR 0</span>
+          <span class="stats-hero-label">Total Spent</span>
+        </div>
+      </div>
+      <div class="stats-hero-cards" style="margin-top:10px">
+        <div class="stats-hero-card">
+          <span class="stats-hero-value" id="s-hospitals">0</span>
+          <span class="stats-hero-label">Hospitals visited</span>
+        </div>
+        <div class="stats-hero-card">
+          <span class="stats-hero-value" id="s-doctors">0</span>
+          <span class="stats-hero-label">Doctors seen</span>
+        </div>
+      </div>
+
+      <p class="stats-section-label" style="margin-top:22px">SPENDING BY MONTH</p>
+      <div class="stats-card">
+        <div class="bar-chart" id="bar-chart">
+          <p class="no-data-msg" id="bar-no-data">No visit data yet.</p>
+        </div>
+      </div>
+
+      <p class="stats-section-label" style="margin-top:18px">TOP HOSPITALS</p>
+      <div class="stats-card" id="top-hospitals-card">
+        <p class="no-data-msg" id="hosp-no-data">No visit data yet.</p>
+        <div id="top-hospitals-list"></div>
+      </div>
+
+      <p class="stats-section-label" style="margin-top:18px">COMMON REASONS</p>
+      <div class="stats-card">
+        <p class="no-data-msg" id="reasons-no-data">No visit data yet.</p>
+        <div id="reasons-list"></div>
+      </div>
+
+      <p class="stats-section-label" style="margin-top:18px">UPCOMING APPOINTMENTS</p>
+      <div class="stats-card upcoming-summary-card">
+        <div class="upcoming-stat">
+          <span class="upcoming-big" id="s-upcoming">0</span>
+          <span class="upcoming-label">scheduled ahead</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- PROFILE PAGE -->
+  <div id="profile-page" class="page hidden">
+    <div class="inner-header" style="padding-bottom:10px">
+      <button class="back-btn" onclick="goHome()">← Back</button>
+      <h2 class="inner-title">Profile</h2>
+      <div style="width:32px"></div>
+    </div>
+    <div class="profile-body">
+
+      <div class="profile-hero">
+        <div class="profile-avatar" id="profile-avatar-circle">?</div>
+        <h2 class="profile-name" id="profile-name-display">Friend</h2>
+        <p class="profile-email-display" id="profile-email-display">—</p>
+      </div>
+
+      <p class="stats-section-label">PERSONAL INFO</p>
+      <div class="stats-card profile-info-card">
+        <div class="profile-field">
+          <label>FULL NAME</label>
+          <input type="text" id="profile-name-input" placeholder="e.g. Rishu Mandal" />
+        </div>
+        <div class="profile-divider"></div>
+        <div class="profile-field">
+          <label>EMAIL</label>
+          <input type="email" id="profile-email-input" placeholder="you@email.com" />
+        </div>
+        <div class="profile-divider"></div>
+        <div class="profile-field">
+          <label>PHONE</label>
+          <input type="tel" id="profile-phone-input" placeholder="98........" />
+        </div>
+        <div class="profile-divider"></div>
+        <div class="profile-field">
+          <label>BLOOD GROUP</label>
+          <select id="profile-blood-input">
+            <option value="">Select</option>
+            <option>A+</option><option>A-</option>
+            <option>B+</option><option>B-</option>
+            <option>O+</option><option>O-</option>
+            <option>AB+</option><option>AB-</option>
+          </select>
+        </div>
+        <div class="profile-divider"></div>
+        <div class="profile-field">
+          <label>DATE OF BIRTH</label>
+          <input type="date" id="profile-dob-input" />
+        </div>
+        <button class="btn-signin" style="margin:14px 0 2px" onclick="saveProfile()">Save Changes</button>
+      </div>
+
+      <p class="stats-section-label" style="margin-top:18px">YOUR HEALTH SUMMARY</p>
+      <div class="stats-card">
+        <div class="profile-summary-row">
+          <span class="profile-summary-icon">🏥</span>
+          <div>
+            <p class="profile-summary-label">Total hospital visits</p>
+            <p class="profile-summary-value" id="prof-visits">0</p>
+          </div>
+        </div>
+        <div class="profile-divider"></div>
+        <div class="profile-summary-row">
+          <span class="profile-summary-icon">💰</span>
+          <div>
+            <p class="profile-summary-label">Lifetime spending</p>
+            <p class="profile-summary-value" id="prof-spent">NPR 0</p>
+          </div>
+        </div>
+        <div class="profile-divider"></div>
+        <div class="profile-summary-row">
+          <span class="profile-summary-icon">💊</span>
+          <div>
+            <p class="profile-summary-label">Unique medicines recorded</p>
+            <p class="profile-summary-value" id="prof-meds">0</p>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-logout" onclick="handleLogout()">Sign Out</button>
+
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
