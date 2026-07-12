@@ -57,10 +57,28 @@ function showConfirm(message, onConfirm) {
 
 const DOT_COLORS = ['dot-0','dot-1','dot-2','dot-3','dot-4'];
 let currentVisitType = 'past';
+let currentDetailIndex = -1;
+let detailFromPage = 'home-page';
+let editingVisitDocId = null;
 
-// ===== SPLASH → LOGIN =====
+// ===== SPLASH → AUTH CHECK =====
 window.addEventListener('load', () => {
-  setTimeout(() => showPage('login-page'), 2600);
+  setTimeout(() => {
+    if (typeof window.onAuthStateChanged === 'function') {
+      window.onAuthStateChanged((user) => {
+        if (user) {
+          // Already signed in — keep them logged in, skip login page
+          const stored = JSON.parse(localStorage.getItem('swastha_user') || '{}');
+          if (!stored.email) localStorage.setItem('swastha_user', JSON.stringify({ email: user.email }));
+          loadHome();
+        } else {
+          showPage('login-page');
+        }
+      });
+    } else {
+      showPage('login-page');
+    }
+  }, 2600);
 });
 
 // ===== PAGE NAVIGATION =====
@@ -68,6 +86,10 @@ function showPage(pageId) {
   document.querySelectorAll('.page, #splash').forEach(p => p.classList.add('hidden'));
   const target = document.getElementById(pageId);
   if (target) target.classList.remove('hidden');
+}
+
+function goHome() {
+  loadHome();
 }
 
 // ===== GREETING =====
@@ -79,12 +101,9 @@ function setGreeting() {
   document.getElementById('greeting-text').textContent = greet;
 }
 
-// ===== LOCALSTORAGE HELPERS =====
+// ===== GET VISITS FROM CACHE =====
 function getVisits() {
-  return JSON.parse(localStorage.getItem('swastha_visits') || '[]');
-}
-function saveVisits(visits) {
-  localStorage.setItem('swastha_visits', JSON.stringify(visits));
+  return window._cachedVisits || [];
 }
 
 // ===== UPDATE STAT CARDS =====
@@ -97,7 +116,7 @@ function updateStats() {
   document.getElementById('stat-hospitals').textContent = hospitals;
 }
 
-// ===== CHECK TODAY'S APPOINTMENTS =====
+// ===== CHECK TODAY APPOINTMENTS =====
 function getTodayAppointments() {
   const today = new Date().toISOString().split('T')[0];
   return getVisits().filter(v => v.type === 'upcoming' && v.date === today);
@@ -176,7 +195,7 @@ function renderRecentVisits() {
     return;
   }
   noVisits.classList.add('hidden');
-  const recent = [...visits].reverse().slice(0, 3);
+  const recent = [...visits].slice(0, 3);
   list.innerHTML = recent.map((v, i) => visitCardHTML(v, i, 'home-page')).join('');
 }
 
@@ -190,22 +209,19 @@ function showVisitsPage(tab) {
 
 function renderVisitsPage() {
   const all = getVisits();
-  const past = all.filter(v => v.type === 'past').reverse();
+  const past = all.filter(v => v.type === 'past');
   const upcoming = all.filter(v => v.type === 'upcoming').sort((a,b) => a.date > b.date ? 1 : -1);
 
-  // Past
   const pastList = document.getElementById('past-visits-list');
   const noPast = document.getElementById('no-past-visits');
   if (past.length === 0) { pastList.innerHTML = ''; noPast.classList.remove('hidden'); }
   else { noPast.classList.add('hidden'); pastList.innerHTML = past.map((v,i) => visitCardHTML(v,i,'visits-page')).join(''); }
 
-  // Appointments
   const apptList = document.getElementById('appt-visits-list');
   const noAppt = document.getElementById('no-appt-visits');
   if (upcoming.length === 0) { apptList.innerHTML = ''; noAppt.classList.remove('hidden'); }
   else { noAppt.classList.add('hidden'); apptList.innerHTML = upcoming.map((v,i) => visitCardHTML(v,i,'visits-page')).join(''); }
 
-  // Today reminder
   const todays = getTodayAppointments();
   const reminderEl = document.getElementById('today-reminder');
   if (todays.length > 0) {
@@ -225,13 +241,12 @@ function switchTab(tab) {
   document.getElementById('tab-appt').classList.toggle('active', !isPast);
   document.getElementById('tab-past-content').classList.toggle('hidden', !isPast);
   document.getElementById('tab-appt-content').classList.toggle('hidden', isPast);
-  // Only show reminder on appointments tab
   const reminderEl = document.getElementById('today-reminder');
   if (reminderEl) reminderEl.classList.toggle('hidden', isPast || getTodayAppointments().length === 0);
 }
 
 // ===== LOAD HOME =====
-function loadHome() {
+async function loadHome() {
   const user = JSON.parse(localStorage.getItem('swastha_user') || '{}');
   const nameEl = document.getElementById('home-username');
   if (nameEl) {
@@ -239,6 +254,14 @@ function loadHome() {
     nameEl.textContent = name.charAt(0).toUpperCase() + name.slice(1);
   }
   setGreeting();
+
+  try {
+    const visits = await window.dbGetVisits();
+    window._cachedVisits = visits;
+  } catch (err) {
+    window._cachedVisits = [];
+  }
+
   updateStats();
   renderRecentVisits();
   renderHomeReminder();
@@ -246,29 +269,53 @@ function loadHome() {
   showPage('home-page');
 }
 
-function goHome() {
-  loadHome();
-}
-
 // ===== LOGIN =====
-function handleLogin() {
+async function handleLogin() {
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value.trim();
   if (!email || !password) { showToast('Please enter your email and password.', 'error'); return; }
-  localStorage.setItem('swastha_user', JSON.stringify({ email }));
-  loadHome();
+
+  try {
+    await window.firebaseSignIn(email, password);
+    localStorage.setItem('swastha_user', JSON.stringify({ email }));
+    showToast('Welcome back!', 'success');
+    await loadHome();
+  } catch (err) {
+    showToast('Login failed: ' + err.message, 'error');
+  }
+}
+
+// ===== SIGNUP =====
+async function handleSignup() {
+  const name = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim();
+  const password = document.getElementById('signup-password').value.trim();
+
+  if (!name) { showToast('Please enter your name.', 'error'); return; }
+  if (!email) { showToast('Please enter your email.', 'error'); return; }
+  if (password.length < 6) { showToast('Password must be at least 6 characters.', 'error'); return; }
+
+  try {
+    await window.firebaseSignUp(email, password);
+    localStorage.setItem('swastha_user', JSON.stringify({ name, email }));
+    showToast('Account created! Welcome to Swastha!', 'success');
+    await loadHome();
+  } catch (err) {
+    showToast('Signup failed: ' + err.message, 'error');
+  }
 }
 
 // ===== ADD VISIT =====
 function goToAddVisit() {
-  // Reset form
+  editingVisitDocId = null;
   ['av-hospital','av-date','av-doctor','av-reason','av-cost','av-medicines','av-time'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
   setVisitType('past');
-  // Set today's date as default
   document.getElementById('av-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('av-page-title').textContent = 'New Visit';
+  document.getElementById('av-save-btn').textContent = 'Save Visit';
   showPage('add-visit-page');
 }
 
@@ -279,7 +326,7 @@ function setVisitType(type) {
   document.getElementById('av-time-group').classList.toggle('hidden', type === 'past');
 }
 
-function saveVisit() {
+async function saveVisit() {
   const hospital = document.getElementById('av-hospital').value.trim();
   const date = document.getElementById('av-date').value;
   if (!hospital) { showToast('Please enter the hospital name.', 'error'); return; }
@@ -293,21 +340,26 @@ function saveVisit() {
     cost: document.getElementById('av-cost').value.trim(),
     medicines: document.getElementById('av-medicines').value.trim(),
     time: document.getElementById('av-time').value,
-    type: currentVisitType,
-    id: Date.now()
+    type: currentVisitType
   };
 
-  const visits = getVisits();
-  visits.push(visit);
-  saveVisits(visits);
-  showToast('Visit saved successfully!', 'success');
-  loadHome();
+  try {
+    if (editingVisitDocId) {
+      await window.dbUpdateVisit(editingVisitDocId, visit);
+      showToast('Visit updated!', 'success');
+      editingVisitDocId = null;
+    } else {
+      visit.id = Date.now();
+      await window.dbAddVisit(visit);
+      showToast('Visit saved!', 'success');
+    }
+    await loadHome();
+  } catch (err) {
+    showToast('Error saving: ' + err.message, 'error');
+  }
 }
 
 // ===== VISIT DETAIL =====
-let currentDetailIndex = -1;
-let detailFromPage = 'home-page';
-
 function showVisitDetail(visitId, fromPage) {
   const visits = getVisits();
   const idx = visits.findIndex(v => v.id === visitId);
@@ -315,6 +367,8 @@ function showVisitDetail(visitId, fromPage) {
   currentDetailIndex = idx;
   detailFromPage = fromPage || 'home-page';
   const v = visits[idx];
+
+  window._currentVisit = v;
 
   document.getElementById('detail-hospital').textContent = v.hospital || 'Unknown Hospital';
   document.getElementById('detail-date').textContent = v.date || '';
@@ -371,16 +425,40 @@ function detailGoBack() {
 }
 
 function editVisit() {
-  showToast('Edit feature coming in next upgrade!', 'info');
+  const v = window._currentVisit;
+  if (!v || !v._docId) {
+    showToast('Cannot edit - visit not found.', 'error');
+    return;
+  }
+  editingVisitDocId = v._docId;
+  document.getElementById('av-hospital').value = v.hospital || '';
+  document.getElementById('av-date').value = v.date || '';
+  document.getElementById('av-doctor').value = v.doctor || '';
+  document.getElementById('av-reason').value = v.reason || '';
+  document.getElementById('av-cost').value = v.cost || '';
+  document.getElementById('av-medicines').value = v.medicines || '';
+  document.getElementById('av-time').value = v.time || '';
+  setVisitType(v.type === 'upcoming' ? 'upcoming' : 'past');
+  document.getElementById('av-page-title').textContent = 'Edit Visit';
+  document.getElementById('av-save-btn').textContent = 'Update Visit';
+  showPage('add-visit-page');
 }
 
 function deleteVisit() {
-  showConfirm('Delete this visit? This cannot be undone.', () => {
-    const visits = getVisits();
-    visits.splice(currentDetailIndex, 1);
-    saveVisits(visits);
-    showToast('Visit deleted.', 'info');
-    detailGoBack();
+  const visit = window._currentVisit;
+  if (!visit || !visit._docId) {
+    showToast('Cannot delete - visit not found.', 'error');
+    return;
+  }
+  showConfirm('Delete this visit? This cannot be undone.', async () => {
+    try {
+      await window.dbDeleteVisit(visit._docId);
+      window._currentVisit = null;
+      showToast('Visit deleted.', 'info');
+      await loadHome();
+    } catch (err) {
+      showToast('Error deleting: ' + err.message, 'error');
+    }
   });
 }
 
@@ -419,11 +497,10 @@ function renderBarChart(visits) {
   if (visits.length === 0) { noData.classList.remove('hidden'); return; }
   noData.classList.add('hidden');
 
-  // Group by month (last 6 months)
   const monthMap = {};
   visits.forEach(v => {
     if (!v.date) return;
-    const key = v.date.slice(0, 7); // YYYY-MM
+    const key = v.date.slice(0, 7);
     monthMap[key] = (monthMap[key] || 0) + (Number(v.cost) || 0);
   });
 
@@ -495,7 +572,7 @@ function loadProfile() {
 
   document.getElementById('profile-avatar-circle').textContent = initial;
   document.getElementById('profile-name-display').textContent = name.charAt(0).toUpperCase() + name.slice(1);
-  document.getElementById('profile-email-display').textContent = user.email || '—';
+  document.getElementById('profile-email-display').textContent = user.email || '-';
 
   document.getElementById('profile-name-input').value = user.name || '';
   document.getElementById('profile-email-input').value = user.email || '';
@@ -525,8 +602,10 @@ function saveProfile() {
 }
 
 function handleLogout() {
-  showConfirm('Sign out of Swastha?', () => {
+  showConfirm('Sign out of Swastha?', async () => {
+    await window.firebaseSignOut();
     localStorage.removeItem('swastha_user');
+    window._cachedVisits = [];
     showPage('login-page');
   });
 }
@@ -550,18 +629,13 @@ function buildInsights() {
   const todayStr = today.toISOString().split('T')[0];
 
   if (visits.length === 0 && upcoming.length === 0) {
-    return [{
-      icon: '👋', label: 'GET STARTED', type: 'neutral',
-      msg: 'Add your first hospital visit to start tracking your health journey.'
-    }];
+    return [{ icon: '👋', label: 'GET STARTED', type: 'neutral', msg: 'Add your first hospital visit to start tracking your health journey.' }];
   }
 
   const totalSpent = visits.reduce((s, v) => s + (Number(v.cost) || 0), 0);
   if (totalSpent > 0) {
-    insights.push({
-      icon: '💰', label: 'LIFETIME SPENDING', type: 'neutral',
-      msg: `You've spent NPR ${totalSpent.toLocaleString()} on healthcare across ${visits.length} visit${visits.length > 1 ? 's' : ''}.`
-    });
+    insights.push({ icon: '💰', label: 'LIFETIME SPENDING', type: 'neutral',
+      msg: `You've spent NPR ${totalSpent.toLocaleString()} on healthcare across ${visits.length} visit${visits.length > 1 ? 's' : ''}.` });
   }
 
   const thisMonth = today.toISOString().slice(0, 7);
@@ -575,10 +649,10 @@ function buildInsights() {
     const pct = Math.round(Math.abs(diff) / lastMonthSpend * 100);
     if (diff > 0) {
       insights.push({ icon: '📈', label: 'SPENDING UP', type: 'warning',
-        msg: `Spending up ${pct}% this month — NPR ${thisMonthSpend.toLocaleString()} vs NPR ${lastMonthSpend.toLocaleString()} last month.` });
+        msg: `Spending up ${pct}% this month - NPR ${thisMonthSpend.toLocaleString()} vs NPR ${lastMonthSpend.toLocaleString()} last month.` });
     } else if (diff < 0) {
       insights.push({ icon: '📉', label: 'SPENDING DOWN', type: 'good',
-        msg: `Spending dropped ${pct}% this month — NPR ${thisMonthSpend.toLocaleString()} vs NPR ${lastMonthSpend.toLocaleString()} last month.` });
+        msg: `Spending dropped ${pct}% this month - NPR ${thisMonthSpend.toLocaleString()} vs NPR ${lastMonthSpend.toLocaleString()} last month.` });
     }
   } else if (thisMonthSpend > 0) {
     insights.push({ icon: '🗓', label: 'THIS MONTH', type: 'neutral',
@@ -594,8 +668,7 @@ function buildInsights() {
         msg: `It's been ${daysSince} days since your last visit. Consider scheduling a routine checkup.` });
     } else if (daysSince >= 0) {
       insights.push({ icon: '✅', label: 'LAST VISIT', type: 'good',
-        msg: daysSince === 0
-          ? `You visited ${sortedVisits[0].hospital} today.`
+        msg: daysSince === 0 ? `You visited ${sortedVisits[0].hospital} today.`
           : `Last visit was ${daysSince} day${daysSince > 1 ? 's' : ''} ago at ${sortedVisits[0].hospital}.` });
     }
   }
@@ -643,10 +716,8 @@ function buildInsights() {
     }
   }
 
-  return insights.length > 0 ? insights : [{
-    icon: '💡', label: 'HEALTH INSIGHT', type: 'neutral',
-    msg: 'Add more visits to unlock personalised health insights.'
-  }];
+  return insights.length > 0 ? insights : [{ icon: '💡', label: 'HEALTH INSIGHT', type: 'neutral',
+    msg: 'Add more visits to unlock personalised health insights.' }];
 }
 
 function renderInsight() {
