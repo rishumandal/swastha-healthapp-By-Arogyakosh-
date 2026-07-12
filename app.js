@@ -55,6 +55,19 @@ function showConfirm(message, onConfirm) {
   overlay.onclick = (e) => { if (e.target === overlay) close(); };
 }
 
+// ===== PREVENT DOUBLE-SUBMIT ON ASYNC BUTTONS =====
+async function withLoading(btnId, fn) {
+  const btn = document.getElementById(btnId);
+  if (btn) { if (btn.disabled) return; btn.disabled = true; }
+  const original = btn ? btn.textContent : null;
+  if (btn) btn.textContent = 'Please wait...';
+  try {
+    await fn();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = original; }
+  }
+}
+
 const DOT_COLORS = ['dot-0','dot-1','dot-2','dot-3','dot-4'];
 let currentVisitType = 'past';
 let currentDetailIndex = -1;
@@ -272,37 +285,42 @@ async function loadHome() {
 // ===== LOGIN =====
 async function handleLogin() {
   const email = document.getElementById('email').value.trim();
-  const password = document.getElementById('password').value.trim();
+  const password = document.getElementById('password').value;
   if (!email || !password) { showToast('Please enter your email and password.', 'error'); return; }
 
-  try {
-    await window.firebaseSignIn(email, password);
-    localStorage.setItem('swastha_user', JSON.stringify({ email }));
-    showToast('Welcome back!', 'success');
-    await loadHome();
-  } catch (err) {
-    showToast('Login failed: ' + err.message, 'error');
-  }
+  await withLoading('login-btn', async () => {
+    try {
+      await window.firebaseSignIn(email, password);
+      localStorage.setItem('swastha_user', JSON.stringify({ email }));
+      showToast('Welcome back!', 'success');
+      await loadHome();
+    } catch (err) {
+      showToast('Login failed: ' + err.message, 'error');
+    }
+  });
 }
 
 // ===== SIGNUP =====
 async function handleSignup() {
   const name = document.getElementById('signup-name').value.trim();
   const email = document.getElementById('signup-email').value.trim();
-  const password = document.getElementById('signup-password').value.trim();
+  const password = document.getElementById('signup-password').value;
 
   if (!name) { showToast('Please enter your name.', 'error'); return; }
   if (!email) { showToast('Please enter your email.', 'error'); return; }
   if (password.length < 6) { showToast('Password must be at least 6 characters.', 'error'); return; }
 
-  try {
-    await window.firebaseSignUp(email, password);
-    localStorage.setItem('swastha_user', JSON.stringify({ name, email }));
-    showToast('Account created! Welcome to Swastha!', 'success');
-    await loadHome();
-  } catch (err) {
-    showToast('Signup failed: ' + err.message, 'error');
-  }
+  await withLoading('signup-btn', async () => {
+    try {
+      await window.firebaseSignUp(email, password);
+      localStorage.setItem('swastha_user', JSON.stringify({ name, email }));
+      if (window.dbSaveProfile) await window.dbSaveProfile({ name, email });
+      showToast('Account created! Welcome to Swastha!', 'success');
+      await loadHome();
+    } catch (err) {
+      showToast('Signup failed: ' + err.message, 'error');
+    }
+  });
 }
 
 // ===== ADD VISIT =====
@@ -343,20 +361,23 @@ async function saveVisit() {
     type: currentVisitType
   };
 
-  try {
-    if (editingVisitDocId) {
-      await window.dbUpdateVisit(editingVisitDocId, visit);
-      showToast('Visit updated!', 'success');
-      editingVisitDocId = null;
-    } else {
-      visit.id = Date.now();
-      await window.dbAddVisit(visit);
-      showToast('Visit saved!', 'success');
+  await withLoading('av-save-btn', async () => {
+    try {
+      if (editingVisitDocId) {
+        await window.dbUpdateVisit(editingVisitDocId, visit);
+        showToast('Visit updated!', 'success');
+        editingVisitDocId = null;
+      } else {
+        // Date.now() alone can collide on rapid double-submits; add a random suffix for safety
+        visit.id = Date.now() * 1000 + Math.floor(Math.random() * 1000);
+        await window.dbAddVisit(visit);
+        showToast('Visit saved!', 'success');
+      }
+      await loadHome();
+    } catch (err) {
+      showToast('Error saving: ' + err.message, 'error');
     }
-    await loadHome();
-  } catch (err) {
-    showToast('Error saving: ' + err.message, 'error');
-  }
+  });
 }
 
 // ===== VISIT DETAIL =====
@@ -455,7 +476,15 @@ function deleteVisit() {
       await window.dbDeleteVisit(visit._docId);
       window._currentVisit = null;
       showToast('Visit deleted.', 'info');
-      await loadHome();
+      if (detailFromPage === 'visits-page') {
+        try {
+          const visits = await window.dbGetVisits();
+          window._cachedVisits = visits;
+        } catch (err) { window._cachedVisits = []; }
+        showVisitsPage(currentVisitType === 'upcoming' ? 'appointments' : 'past');
+      } else {
+        await loadHome();
+      }
     } catch (err) {
       showToast('Error deleting: ' + err.message, 'error');
     }
@@ -559,9 +588,19 @@ function renderReasons(visits) {
 }
 
 // ===== PROFILE PAGE =====
-function loadProfile() {
+async function loadProfile() {
   updateNavActive('nav-profile');
-  const user = JSON.parse(localStorage.getItem('swastha_user') || '{}');
+  let user = JSON.parse(localStorage.getItem('swastha_user') || '{}');
+
+  // Pull latest profile from Firestore so it's consistent across devices
+  try {
+    if (window.dbGetProfile) {
+      const remote = await window.dbGetProfile();
+      user = { ...user, ...remote };
+      localStorage.setItem('swastha_user', JSON.stringify(user));
+    }
+  } catch (err) { /* fall back to local copy if offline */ }
+
   const visits = getVisits().filter(v => v.type === 'past');
   const totalSpent = visits.reduce((s, v) => s + (Number(v.cost) || 0), 0);
   const allMeds = visits.flatMap(v => v.medicines ? v.medicines.split(',').map(m => m.trim()).filter(Boolean) : []);
@@ -589,7 +628,7 @@ function loadProfile() {
   showPage('profile-page');
 }
 
-function saveProfile() {
+async function saveProfile() {
   const user = JSON.parse(localStorage.getItem('swastha_user') || '{}');
   user.name = document.getElementById('profile-name-input').value.trim();
   user.email = document.getElementById('profile-email-input').value.trim();
@@ -597,7 +636,13 @@ function saveProfile() {
   user.blood = document.getElementById('profile-blood-input').value;
   user.dob = document.getElementById('profile-dob-input').value;
   localStorage.setItem('swastha_user', JSON.stringify(user));
-  showToast('Profile saved!', 'success');
+
+  try {
+    if (window.dbSaveProfile) await window.dbSaveProfile(user);
+    showToast('Profile saved!', 'success');
+  } catch (err) {
+    showToast('Saved locally, but sync failed: ' + err.message, 'warning');
+  }
   loadProfile();
 }
 

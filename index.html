@@ -8,7 +8,7 @@
  <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-  import { getFirestore, collection, addDoc, getDocs, deleteDoc, updateDoc, doc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, getDocs, deleteDoc, updateDoc, doc, query, orderBy, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyBDlBPQ1mtgh-EoRJ02nt-a-HbLUb6ltAU",
@@ -58,6 +58,21 @@
     const uid = auth.currentUser?.uid;
     if (!uid) return;
     await updateDoc(doc(db, 'users', uid, 'visits', docId), visit);
+  };
+
+  // Save profile info to Firestore (name, phone, dob, blood group)
+  window.dbSaveProfile = async (profile) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    await setDoc(doc(db, 'users', uid), profile, { merge: true });
+  };
+
+  // Get profile info from Firestore
+  window.dbGetProfile = async () => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return {};
+    const snap = await getDoc(doc(db, 'users', uid));
+    return snap.exists() ? snap.data() : {};
   };
 </script>
 </head>
@@ -140,7 +155,7 @@
         <span class="forgot">Forgot password?</span>
       </div>
 
-      <button class="btn-signin" onclick="handleLogin()">Sign In</button>
+      <button class="btn-signin" id="login-btn" onclick="handleLogin()">Sign In</button>
       <p class="signup-link">Don't have an account? <a href="#" onclick="showPage('signup-page')">Sign up</a></p>
 
     </div>
@@ -189,7 +204,7 @@
       <input type="password" id="signup-password" placeholder="Min 6 characters" />
     </div>
 
-    <button class="btn-signin" onclick="handleSignup()">Create Account</button>
+    <button class="btn-signin" id="signup-btn" onclick="handleSignup()">Create Account</button>
 
     <p class="signup-link">Already have an account? <a href="#" onclick="showPage('login-page')">Sign in</a></p>
   </div>
