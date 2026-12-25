@@ -151,8 +151,11 @@
 
       <div class="form-group">
         <label>Password</label>
-        <input type="password" id="password" placeholder="••••••••" />
-        <span class="forgot">Forgot password?</span>
+        <div class="password-row">
+          <input type="password" id="password" placeholder="••••••••" />
+          <button type="button" class="show-pw" aria-pressed="false" aria-label="Show password" onclick="togglePassword('password', this)">👁</button>
+        </div>
+        <button type="button" class="forgot" id="forgot-btn" onclick="handleForgotPassword()">Forgot password?</button>
       </div>
 
       <button class="btn-signin" id="login-btn" onclick="handleLogin()">Sign In</button>
@@ -201,7 +204,10 @@
     </div>
     <div class="form-group">
       <label>Password</label>
-      <input type="password" id="signup-password" placeholder="Min 6 characters" />
+      <div class="password-row">
+          <input type="password" id="signup-password" placeholder="Min 6 characters" />
+          <button type="button" class="show-pw" aria-pressed="false" aria-label="Show password" onclick="togglePassword('signup-password', this)">👁</button>
+        </div>
     </div>
 
     <button class="btn-signin" id="signup-btn" onclick="handleSignup()">Create Account</button>
@@ -243,6 +249,11 @@
       </div>
     </div>
 
+    <div id="load-error" class="load-error hidden">
+      <p>Couldn't load your latest records. Check your internet.</p>
+      <button type="button" id="retry-btn" onclick="withLoading('retry-btn', loadHome)">Try again</button>
+    </div>
+
     <!-- Health Insight Card -->
     <div id="insight-card" class="insight-card hidden" onclick="cycleInsight()">
       <div class="insight-left">
@@ -274,7 +285,7 @@
 
     <!-- Bottom Nav -->
     <nav class="bottom-nav">
-      <button class="nav-btn active" onclick="showPage('home-page')">
+      <button class="nav-btn active" id="nav-home" onclick="updateNavActive('nav-home'); showPage('home-page')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
           <polyline points="9 22 9 12 15 12 15 22"/>
@@ -514,9 +525,8 @@
 
       <p class="stats-section-label" style="margin-top:22px">SPENDING BY MONTH</p>
       <div class="stats-card">
-        <div class="bar-chart" id="bar-chart">
-          <p class="no-data-msg" id="bar-no-data">No visit data yet.</p>
-        </div>
+        <p class="no-data-msg" id="bar-no-data">No visit data yet.</p>
+        <div class="bar-chart" id="bar-chart"></div>
       </div>
 
       <p class="stats-section-label" style="margin-top:18px">TOP HOSPITALS</p>
