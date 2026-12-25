@@ -114,6 +114,32 @@ function setGreeting() {
   document.getElementById('greeting-text').textContent = greet;
 }
 
+// ===== DATES: use the phone's own calendar day, not UTC =====
+function localDate(d = new Date()) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// ===== DOCTOR NAME: add "Dr." only if it isn't already there =====
+function doctorName(name) {
+  return /^\s*(dr\.|dr\s|डा\.)/i.test(name) ? name.trim() : 'Dr. ' + name.trim();
+}
+
+// ===== LOAD VISITS: a failed load must not look like an empty record =====
+async function refreshVisits() {
+  try {
+    window._cachedVisits = await window.dbGetVisits();
+    window._loadFailed = false;
+  } catch (err) {
+    window._cachedVisits = window._cachedVisits || [];
+    window._loadFailed = true;
+  }
+}
+
+function recordsUnavailable() {
+  return window._loadFailed && getVisits().length === 0;
+}
+
 // ===== GET VISITS FROM CACHE =====
 function getVisits() {
   return window._cachedVisits || [];
@@ -131,19 +157,17 @@ function updateStats() {
 
 // ===== CHECK TODAY APPOINTMENTS =====
 function getTodayAppointments() {
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDate();
   return getVisits().filter(v => v.type === 'upcoming' && v.date === today);
 }
 
 // ===== HOME REMINDER STRIP =====
 function renderHomeReminder() {
   const todays = getTodayAppointments();
-  let strip = document.getElementById('home-reminder-strip');
+  const strip = document.getElementById('home-reminder-strip');
 
-  if (todays.length === 0) {
-    if (strip) strip.classList.add('hidden');
-    return;
-  }
+  if (strip) strip.remove(); // always redraw, so it never shows old details
+  if (todays.length === 0) return;
 
   const appt = todays[0];
   const reminderHTML = `
@@ -151,12 +175,12 @@ function renderHomeReminder() {
       <span>🔔</span>
       <div class="home-reminder-text">
         <p>TODAY'S APPOINTMENT</p>
-        <small>${appt.reason || appt.hospital} · ${appt.hospital}${appt.time ? ' · ' + formatTime(appt.time) : ''}</small>
+        <small>${appt.reason ? appt.reason + ' · ' : ''}${appt.hospital}${appt.time ? ' · ' + formatTime(appt.time) : ''}</small>
       </div>
     </div>`;
 
   const recentSection = document.querySelector('.recent-section');
-  if (recentSection && !document.getElementById('home-reminder-strip')) {
+  if (recentSection) {
     recentSection.insertAdjacentHTML('beforebegin', reminderHTML);
   }
 }
@@ -171,7 +195,7 @@ function formatTime(t) {
 // ===== VISIT CARD HTML =====
 function visitCardHTML(visit, index, fromPage) {
   const dotClass = DOT_COLORS[index % DOT_COLORS.length];
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDate();
   let badge = '';
   if (visit.type === 'upcoming') {
     if (visit.date === today) badge = `<span class="appt-badge today">Today</span>`;
@@ -187,7 +211,7 @@ function visitCardHTML(visit, index, fromPage) {
         <div class="visit-dot ${dotClass}"></div>
         <div class="visit-info">
           <h4>${visit.hospital || 'Unknown Hospital'}</h4>
-          <p>${visit.doctor ? 'Dr. ' + visit.doctor + ' · ' : ''}${visit.date || ''}${visit.time ? ' · ' + formatTime(visit.time) : ''}</p>
+          <p>${visit.doctor ? doctorName(visit.doctor) + ' · ' : ''}${visit.date || ''}${visit.time ? ' · ' + formatTime(visit.time) : ''}</p>
         </div>
       </div>
       <div class="visit-right">
@@ -204,7 +228,7 @@ function renderRecentVisits() {
   const noVisits = document.getElementById('no-visits');
   if (visits.length === 0) {
     list.innerHTML = '';
-    noVisits.classList.remove('hidden');
+    noVisits.classList.toggle('hidden', recordsUnavailable());
     return;
   }
   noVisits.classList.add('hidden');
@@ -214,6 +238,7 @@ function renderRecentVisits() {
 
 // ===== VISITS PAGE =====
 function showVisitsPage(tab) {
+  if (recordsUnavailable()) { showToast('Couldn\'t load your records. Tap Try again.', 'error', 4000); showPage('home-page'); return; }
   renderVisitsPage();
   showPage('visits-page');
   if (tab === 'appointments') switchTab('appointments');
@@ -227,12 +252,12 @@ function renderVisitsPage() {
 
   const pastList = document.getElementById('past-visits-list');
   const noPast = document.getElementById('no-past-visits');
-  if (past.length === 0) { pastList.innerHTML = ''; noPast.classList.remove('hidden'); }
+  if (past.length === 0) { pastList.innerHTML = ''; noPast.classList.toggle('hidden', recordsUnavailable()); }
   else { noPast.classList.add('hidden'); pastList.innerHTML = past.map((v,i) => visitCardHTML(v,i,'visits-page')).join(''); }
 
   const apptList = document.getElementById('appt-visits-list');
   const noAppt = document.getElementById('no-appt-visits');
-  if (upcoming.length === 0) { apptList.innerHTML = ''; noAppt.classList.remove('hidden'); }
+  if (upcoming.length === 0) { apptList.innerHTML = ''; noAppt.classList.toggle('hidden', recordsUnavailable()); }
   else { noAppt.classList.add('hidden'); apptList.innerHTML = upcoming.map((v,i) => visitCardHTML(v,i,'visits-page')).join(''); }
 
   const todays = getTodayAppointments();
@@ -267,18 +292,19 @@ async function loadHome() {
     nameEl.textContent = name.charAt(0).toUpperCase() + name.slice(1);
   }
   setGreeting();
+  updateNavActive('nav-home');
 
-  try {
-    const visits = await window.dbGetVisits();
-    window._cachedVisits = visits;
-  } catch (err) {
-    window._cachedVisits = [];
-  }
+  await refreshVisits();
 
   updateStats();
   renderRecentVisits();
   renderHomeReminder();
   renderInsight();
+  if (recordsUnavailable()) {
+    ['stat-visits', 'stat-spent', 'stat-hospitals'].forEach(id => document.getElementById(id).textContent = '—');
+    document.getElementById('insight-card').classList.add('hidden');
+  }
+  document.getElementById('load-error').classList.toggle('hidden', !window._loadFailed);
   showPage('home-page');
 }
 
@@ -376,7 +402,7 @@ function goToAddVisit() {
     if (el) el.value = '';
   });
   setVisitType('past');
-  document.getElementById('av-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('av-date').value = localDate();
   document.getElementById('av-page-title').textContent = 'New Visit';
   document.getElementById('av-save-btn').textContent = 'Save Visit';
   showPage('add-visit-page');
@@ -453,7 +479,7 @@ function showVisitDetail(visitId, fromPage) {
 
   const doctorRow = document.getElementById('detail-doctor-row');
   if (v.doctor) {
-    document.getElementById('detail-doctor').textContent = 'Dr. ' + v.doctor;
+    document.getElementById('detail-doctor').textContent = doctorName(v.doctor);
     doctorRow.classList.remove('hidden');
   } else { doctorRow.classList.add('hidden'); }
 
@@ -522,10 +548,7 @@ function deleteVisit() {
       window._currentVisit = null;
       showToast('Visit deleted.', 'info');
       if (detailFromPage === 'visits-page') {
-        try {
-          const visits = await window.dbGetVisits();
-          window._cachedVisits = visits;
-        } catch (err) { window._cachedVisits = []; }
+        await refreshVisits();
         showVisitsPage(currentVisitType === 'upcoming' ? 'appointments' : 'past');
       } else {
         await loadHome();
@@ -545,6 +568,7 @@ function showNotification() {
 
 // ===== STATS PAGE =====
 function loadStats() {
+  if (recordsUnavailable()) { showToast('Couldn\'t load your records. Tap Try again.', 'error', 4000); showPage('home-page'); return; }
   updateNavActive('nav-stats');
   const visits = getVisits().filter(v => v.type === 'past');
   const upcoming = getVisits().filter(v => v.type === 'upcoming');
@@ -568,6 +592,7 @@ function loadStats() {
 function renderBarChart(visits) {
   const chart = document.getElementById('bar-chart');
   const noData = document.getElementById('bar-no-data');
+  chart.innerHTML = '';
   if (visits.length === 0) { noData.classList.remove('hidden'); return; }
   noData.classList.add('hidden');
 
@@ -634,6 +659,7 @@ function renderReasons(visits) {
 
 // ===== PROFILE PAGE =====
 async function loadProfile() {
+  if (recordsUnavailable()) { showToast('Couldn\'t load your records. Tap Try again.', 'error', 4000); showPage('home-page'); return; }
   updateNavActive('nav-profile');
   let user = JSON.parse(localStorage.getItem('swastha_user') || '{}');
 
@@ -696,6 +722,7 @@ function handleLogout() {
     await window.firebaseSignOut();
     localStorage.removeItem('swastha_user');
     window._cachedVisits = [];
+    window._loadFailed = false;
     showPage('login-page');
   });
 }
@@ -716,7 +743,7 @@ function buildInsights() {
   const upcoming = getVisits().filter(v => v.type === 'upcoming');
   const insights = [];
   const today = new Date();
-  const todayStr = today.toISOString().split('T')[0];
+  const todayStr = localDate(today);
 
   if (visits.length === 0 && upcoming.length === 0) {
     return [{ icon: '👋', label: 'GET STARTED', type: 'neutral', msg: 'Add your first hospital visit to start tracking your health journey.' }];
@@ -728,9 +755,9 @@ function buildInsights() {
       msg: `You've spent NPR ${totalSpent.toLocaleString()} on healthcare across ${visits.length} visit${visits.length > 1 ? 's' : ''}.` });
   }
 
-  const thisMonth = today.toISOString().slice(0, 7);
+  const thisMonth = localDate(today).slice(0, 7);
   const lastMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const lastMonth = lastMonthDate.toISOString().slice(0, 7);
+  const lastMonth = localDate(lastMonthDate).slice(0, 7);
   const thisMonthSpend = visits.filter(v => v.date && v.date.startsWith(thisMonth)).reduce((s, v) => s + (Number(v.cost) || 0), 0);
   const lastMonthSpend = visits.filter(v => v.date && v.date.startsWith(lastMonth)).reduce((s, v) => s + (Number(v.cost) || 0), 0);
 
@@ -752,7 +779,7 @@ function buildInsights() {
   const sortedVisits = [...visits].filter(v => v.date).sort((a, b) => b.date.localeCompare(a.date));
   if (sortedVisits.length > 0) {
     const lastDate = new Date(sortedVisits[0].date);
-    const daysSince = Math.floor((today - lastDate) / (1000 * 60 * 60 * 24));
+    const daysSince = Math.round((new Date(todayStr) - lastDate) / (1000 * 60 * 60 * 24));
     if (daysSince > 90) {
       insights.push({ icon: '🏥', label: 'CHECKUP DUE', type: 'warning',
         msg: `It's been ${daysSince} days since your last visit. Consider scheduling a routine checkup.` });
@@ -766,7 +793,7 @@ function buildInsights() {
   const futureAppts = upcoming.filter(v => v.date >= todayStr).sort((a, b) => a.date.localeCompare(b.date));
   if (futureAppts.length > 0) {
     const next = futureAppts[0];
-    const daysAway = Math.floor((new Date(next.date) - today) / (1000 * 60 * 60 * 24));
+    const daysAway = Math.round((new Date(next.date) - new Date(todayStr)) / (1000 * 60 * 60 * 24));
     if (daysAway === 0) {
       insights.push({ icon: '🔔', label: 'TODAY', type: 'warning',
         msg: `Appointment today at ${next.hospital}${next.time ? ' at ' + formatTime(next.time) : ''}.` });
