@@ -1,7 +1,7 @@
 // ===== SWASTHA APP =====
 
 // ===== TOAST SYSTEM =====
-function showToast(message, type = 'success') {
+function showToast(message, type = 'success', duration = 2200) {
   const existing = document.getElementById('swastha-toast');
   if (existing) existing.remove();
 
@@ -20,7 +20,7 @@ function showToast(message, type = 'success') {
     toast.classList.remove('toast-show');
     toast.classList.add('toast-hide');
     setTimeout(() => toast.remove(), 350);
-  }, 2200);
+  }, duration);
 }
 
 // ===== CONFIRM DIALOG =====
@@ -292,10 +292,54 @@ async function handleLogin() {
     try {
       await window.firebaseSignIn(email, password);
       localStorage.setItem('swastha_user', JSON.stringify({ email }));
+      clearPasswords();
       showToast('Welcome back!', 'success');
       await loadHome();
     } catch (err) {
       showToast('Login failed: ' + err.message, 'error');
+    }
+  });
+}
+
+// ===== SHOW / HIDE PASSWORD =====
+function togglePassword(inputId, btn) {
+  const input = document.getElementById(inputId);
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', show);
+  btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+}
+
+// Empty and re-hide password boxes, so the next person on this phone can't reveal them
+function clearPasswords() {
+  ['password', 'signup-password'].forEach(id => {
+    const input = document.getElementById(id);
+    input.value = '';
+    if (input.type === 'text') togglePassword(id, input.nextElementSibling);
+  });
+}
+
+// ===== FORGOT PASSWORD =====
+async function handleForgotPassword() {
+  const email = document.getElementById('email').value.trim();
+  if (!email) {
+    showToast('Type your email above, then tap "Forgot password?"', 'info', 4000);
+    document.getElementById('email').focus();
+    return;
+  }
+
+  // Same message whether or not the account exists, so nobody can probe for users
+  const sentMsg = 'If an account exists for that email, a reset link is on its way. Check spam too.';
+
+  await withLoading('forgot-btn', async () => {
+    try {
+      await window.firebaseResetPassword(email);
+      showToast(sentMsg, 'success', 5000);
+    } catch (err) {
+      if (err.code === 'auth/user-not-found') showToast(sentMsg, 'success', 5000);
+      else if (err.code === 'auth/invalid-email') showToast('That email address doesn\'t look right.', 'error', 4000);
+      else if (err.code === 'auth/too-many-requests') showToast('Too many tries. Wait a few minutes, then try again.', 'error', 4000);
+      else showToast('Couldn\'t send the reset email. Check your connection and try again.', 'error', 4000);
     }
   });
 }
@@ -315,6 +359,7 @@ async function handleSignup() {
       await window.firebaseSignUp(email, password);
       localStorage.setItem('swastha_user', JSON.stringify({ name, email }));
       if (window.dbSaveProfile) await window.dbSaveProfile({ name, email });
+      clearPasswords();
       showToast('Account created! Welcome to Swastha!', 'success');
       await loadHome();
     } catch (err) {
